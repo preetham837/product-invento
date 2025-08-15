@@ -3,161 +3,316 @@ import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
-from database import InMemoryDatabase
-from models import TodoItem
+from database import ProductInventoryDatabase
+from models import Product, ProductCategory
+from decimal import Decimal
 
 
-class TestInMemoryDatabase:
-    """Unit tests for the InMemoryDatabase class"""
+class TestProductInventoryDatabase:
+    """Unit tests for the ProductInventoryDatabase class"""
     
     def setup_method(self):
         """Create a fresh database instance for each test"""
-        self.db = InMemoryDatabase()
+        self.db = ProductInventoryDatabase()
     
     def test_initial_state(self):
         """Test that database starts empty"""
-        todos = self.db.get_all_todos()
-        assert todos == []
-        assert len(todos) == 0
+        categories = self.db.get_all_categories()
+        products = self.db.get_all_products()
+        assert categories == []
+        assert products == []
+        assert len(categories) == 0
+        assert len(products) == 0
     
-    def test_create_single_todo(self):
-        """Test creating a single todo"""
-        todo_id = self.db.create_todo("Test Todo")
-        assert todo_id == 1
+    def test_create_single_category(self):
+        """Test creating a single category"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        assert category_id == 1
         
-        todos = self.db.get_all_todos()
-        assert len(todos) == 1
-        assert todos[0].id == 1
-        assert todos[0].title == "Test Todo"
-        assert todos[0].isComplete == False
+        categories = self.db.get_all_categories()
+        assert len(categories) == 1
+        assert categories[0].id == 1
+        assert categories[0].name == "Electronics"
+        assert categories[0].description == "Electronic devices"
     
-    def test_create_multiple_todos(self):
-        """Test creating multiple todos with unique IDs"""
-        id1 = self.db.create_todo("First Todo")
-        id2 = self.db.create_todo("Second Todo")
-        id3 = self.db.create_todo("Third Todo")
+    def test_create_multiple_categories(self):
+        """Test creating multiple categories with unique IDs"""
+        id1 = self.db.create_category("Electronics", "Electronic devices")
+        id2 = self.db.create_category("Clothing", "Apparel and accessories")
+        id3 = self.db.create_category("Books", "Literature and educational")
         
         assert id1 == 1
         assert id2 == 2
         assert id3 == 3
         
-        todos = self.db.get_all_todos()
-        assert len(todos) == 3
-        assert todos[0].title == "First Todo"
-        assert todos[1].title == "Second Todo"
-        assert todos[2].title == "Third Todo"
+        categories = self.db.get_all_categories()
+        assert len(categories) == 3
+        assert categories[0].name == "Electronics"
+        assert categories[1].name == "Clothing"
+        assert categories[2].name == "Books"
     
-    def test_update_existing_todo(self):
-        """Test updating an existing todo"""
-        todo_id = self.db.create_todo("Original Title")
+    def test_update_existing_category(self):
+        """Test updating an existing category"""
+        category_id = self.db.create_category("Original Name", "Original Description")
         
-        success = self.db.update_todo(todo_id, "Updated Title", True)
+        success = self.db.update_category(category_id, "Updated Name", "Updated Description")
         assert success == True
         
-        todo = self.db.get_todo_by_id(todo_id)
-        assert todo is not None
-        assert todo.title == "Updated Title"
-        assert todo.isComplete == True
+        category = self.db.get_category_by_id(category_id)
+        assert category is not None
+        assert category.name == "Updated Name"
+        assert category.description == "Updated Description"
     
-    def test_update_nonexistent_todo(self):
-        """Test updating a todo that doesn't exist"""
-        success = self.db.update_todo(999, "Title", False)
+    def test_update_nonexistent_category(self):
+        """Test updating a category that doesn't exist"""
+        success = self.db.update_category(999, "Name", "Description")
         assert success == False
     
-    def test_delete_existing_todo(self):
-        """Test deleting an existing todo"""
-        id1 = self.db.create_todo("Todo 1")
-        id2 = self.db.create_todo("Todo 2")
+    def test_delete_existing_category(self):
+        """Test deleting an existing category"""
+        id1 = self.db.create_category("Category 1", "Description 1")
+        id2 = self.db.create_category("Category 2", "Description 2")
         
-        success = self.db.delete_todo(id1)
+        success = self.db.delete_category(id1)
         assert success == True
         
-        todos = self.db.get_all_todos()
-        assert len(todos) == 1
-        assert todos[0].id == id2
-        assert todos[0].title == "Todo 2"
+        categories = self.db.get_all_categories()
+        assert len(categories) == 1
+        assert categories[0].id == id2
+        assert categories[0].name == "Category 2"
     
-    def test_delete_nonexistent_todo(self):
-        """Test deleting a todo that doesn't exist"""
-        success = self.db.delete_todo(999)
+    def test_delete_category_with_products(self):
+        """Test that category with products cannot be deleted"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        product_id = self.db.create_product("LAPTOP001", "Gaming Laptop", "High-end gaming laptop", category_id, 5, Decimal("1299.99"))
+        
+        success = self.db.delete_category(category_id)
+        assert success == False  # Should fail because category has products
+        
+        # Category should still exist
+        category = self.db.get_category_by_id(category_id)
+        assert category is not None
+    
+    def test_delete_nonexistent_category(self):
+        """Test deleting a category that doesn't exist"""
+        success = self.db.delete_category(999)
         assert success == False
     
-    def test_get_todo_by_id(self):
-        """Test retrieving a specific todo by ID"""
-        id1 = self.db.create_todo("Todo 1")
-        id2 = self.db.create_todo("Todo 2")
+    def test_get_category_by_id(self):
+        """Test retrieving a specific category by ID"""
+        id1 = self.db.create_category("Category 1", "Description 1")
+        id2 = self.db.create_category("Category 2", "Description 2")
         
-        todo = self.db.get_todo_by_id(id1)
-        assert todo is not None
-        assert todo.id == id1
-        assert todo.title == "Todo 1"
+        category = self.db.get_category_by_id(id1)
+        assert category is not None
+        assert category.id == id1
+        assert category.name == "Category 1"
         
-        todo = self.db.get_todo_by_id(id2)
-        assert todo is not None
-        assert todo.id == id2
-        assert todo.title == "Todo 2"
+        category = self.db.get_category_by_id(id2)
+        assert category is not None
+        assert category.id == id2
+        assert category.name == "Category 2"
         
-        todo = self.db.get_todo_by_id(999)
-        assert todo is None
+        category = self.db.get_category_by_id(999)
+        assert category is None
     
-    def test_delete_and_update_sequence(self):
-        """Test the bug scenario: create 2 todos, delete second, update first"""
-        id1 = self.db.create_todo("First Todo")
-        id2 = self.db.create_todo("Second Todo")
+    def test_create_single_product(self):
+        """Test creating a single product"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        product_id = self.db.create_product("LAPTOP001", "Gaming Laptop", "High-end gaming laptop", category_id, 5, Decimal("1299.99"))
         
-        # Delete the second todo
-        success = self.db.delete_todo(id2)
+        assert product_id == 1
+        
+        products = self.db.get_all_products()
+        assert len(products) == 1
+        assert products[0].id == 1
+        assert products[0].sku == "LAPTOP001"
+        assert products[0].name == "Gaming Laptop"
+        assert products[0].category_id == category_id
+        assert products[0].stock == 5
+        assert products[0].price == Decimal("1299.99")
+    
+    def test_create_product_with_nonexistent_category(self):
+        """Test creating a product with a category that doesn't exist"""
+        product_id = self.db.create_product("LAPTOP001", "Gaming Laptop", "Description", 999, 5, Decimal("1299.99"))
+        assert product_id is None  # Should fail
+    
+    def test_create_product_with_duplicate_sku(self):
+        """Test creating a product with duplicate SKU"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        product_id1 = self.db.create_product("LAPTOP001", "Gaming Laptop", "Description", category_id, 5, Decimal("1299.99"))
+        product_id2 = self.db.create_product("LAPTOP001", "Another Laptop", "Description", category_id, 3, Decimal("999.99"))
+        
+        assert product_id1 == 1
+        assert product_id2 is None  # Should fail due to duplicate SKU
+    
+    def test_update_existing_product(self):
+        """Test updating an existing product"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        product_id = self.db.create_product("LAPTOP001", "Gaming Laptop", "Description", category_id, 5, Decimal("1299.99"))
+        
+        success = self.db.update_product(product_id, "LAPTOP002", "Updated Laptop", "Updated Description", category_id, 10, Decimal("1399.99"))
         assert success == True
         
-        # Update the first todo (this was failing before the fix)
-        success = self.db.update_todo(id1, "Updated First Todo", True)
+        product = self.db.get_product_by_id(product_id)
+        assert product is not None
+        assert product.sku == "LAPTOP002"
+        assert product.name == "Updated Laptop"
+        assert product.stock == 10
+        assert product.price == Decimal("1399.99")
+    
+    def test_update_product_with_nonexistent_category(self):
+        """Test updating a product with a category that doesn't exist"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        product_id = self.db.create_product("LAPTOP001", "Gaming Laptop", "Description", category_id, 5, Decimal("1299.99"))
+        
+        success = self.db.update_product(product_id, "LAPTOP002", "Updated Laptop", "Description", 999, 10, Decimal("1399.99"))
+        assert success == False
+    
+    def test_update_nonexistent_product(self):
+        """Test updating a product that doesn't exist"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        success = self.db.update_product(999, "LAPTOP001", "Laptop", "Description", category_id, 5, Decimal("1299.99"))
+        assert success == False
+    
+    def test_delete_existing_product(self):
+        """Test deleting an existing product"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        id1 = self.db.create_product("LAPTOP001", "Laptop 1", "Description", category_id, 5, Decimal("1299.99"))
+        id2 = self.db.create_product("LAPTOP002", "Laptop 2", "Description", category_id, 3, Decimal("999.99"))
+        
+        success = self.db.delete_product(id1)
         assert success == True
         
-        # Verify the update worked
-        todo = self.db.get_todo_by_id(id1)
-        assert todo is not None
-        assert todo.title == "Updated First Todo"
-        assert todo.isComplete == True
+        products = self.db.get_all_products()
+        assert len(products) == 1
+        assert products[0].id == id2
+        assert products[0].sku == "LAPTOP002"
+    
+    def test_delete_nonexistent_product(self):
+        """Test deleting a product that doesn't exist"""
+        success = self.db.delete_product(999)
+        assert success == False
+    
+    def test_get_product_by_id(self):
+        """Test retrieving a specific product by ID"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        id1 = self.db.create_product("LAPTOP001", "Laptop 1", "Description", category_id, 5, Decimal("1299.99"))
+        id2 = self.db.create_product("LAPTOP002", "Laptop 2", "Description", category_id, 3, Decimal("999.99"))
         
-        # Verify only one todo remains
-        todos = self.db.get_all_todos()
-        assert len(todos) == 1
+        product = self.db.get_product_by_id(id1)
+        assert product is not None
+        assert product.id == id1
+        assert product.sku == "LAPTOP001"
+        
+        product = self.db.get_product_by_id(id2)
+        assert product is not None
+        assert product.id == id2
+        assert product.sku == "LAPTOP002"
+        
+        product = self.db.get_product_by_id(999)
+        assert product is None
+    
+    def test_get_product_by_sku(self):
+        """Test retrieving a specific product by SKU"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        product_id = self.db.create_product("LAPTOP001", "Gaming Laptop", "Description", category_id, 5, Decimal("1299.99"))
+        
+        product = self.db.get_product_by_sku("LAPTOP001")
+        assert product is not None
+        assert product.id == product_id
+        assert product.name == "Gaming Laptop"
+        
+        product = self.db.get_product_by_sku("NONEXISTENT")
+        assert product is None
+    
+    def test_get_products_by_category(self):
+        """Test retrieving products by category"""
+        cat1_id = self.db.create_category("Electronics", "Electronic devices")
+        cat2_id = self.db.create_category("Books", "Literature")
+        
+        prod1_id = self.db.create_product("LAPTOP001", "Laptop", "Description", cat1_id, 5, Decimal("1299.99"))
+        prod2_id = self.db.create_product("PHONE001", "Phone", "Description", cat1_id, 10, Decimal("699.99"))
+        prod3_id = self.db.create_product("BOOK001", "Python Book", "Description", cat2_id, 20, Decimal("49.99"))
+        
+        electronics_products = self.db.get_products_by_category(cat1_id)
+        assert len(electronics_products) == 2
+        assert electronics_products[0].sku in ["LAPTOP001", "PHONE001"]
+        assert electronics_products[1].sku in ["LAPTOP001", "PHONE001"]
+        
+        book_products = self.db.get_products_by_category(cat2_id)
+        assert len(book_products) == 1
+        assert book_products[0].sku == "BOOK001"
+    
+    def test_update_product_stock(self):
+        """Test updating product stock"""
+        category_id = self.db.create_category("Electronics", "Electronic devices")
+        product_id = self.db.create_product("LAPTOP001", "Gaming Laptop", "Description", category_id, 5, Decimal("1299.99"))
+        
+        success = self.db.update_product_stock(product_id, 15)
+        assert success == True
+        
+        product = self.db.get_product_by_id(product_id)
+        assert product.stock == 15
+    
+    def test_update_stock_nonexistent_product(self):
+        """Test updating stock for a product that doesn't exist"""
+        success = self.db.update_product_stock(999, 10)
+        assert success == False
+    
+    def test_get_products_with_categories(self):
+        """Test retrieving products with category details"""
+        cat1_id = self.db.create_category("Electronics", "Electronic devices")
+        cat2_id = self.db.create_category("Books", "Literature")
+        
+        prod1_id = self.db.create_product("LAPTOP001", "Laptop", "Description", cat1_id, 5, Decimal("1299.99"))
+        prod2_id = self.db.create_product("BOOK001", "Python Book", "Description", cat2_id, 20, Decimal("49.99"))
+        
+        products_with_categories = self.db.get_products_with_categories()
+        assert len(products_with_categories) == 2
+        
+        laptop_product = next(p for p in products_with_categories if p.sku == "LAPTOP001")
+        assert laptop_product.category.name == "Electronics"
+        assert laptop_product.category.description == "Electronic devices"
+        
+        book_product = next(p for p in products_with_categories if p.sku == "BOOK001")
+        assert book_product.category.name == "Books"
+        assert book_product.category.description == "Literature"
     
     def test_id_persistence_after_deletion(self):
         """Test that IDs continue incrementing even after deletions"""
-        id1 = self.db.create_todo("Todo 1")
-        id2 = self.db.create_todo("Todo 2")
+        cat1_id = self.db.create_category("Category 1", "Description 1")
+        cat2_id = self.db.create_category("Category 2", "Description 2")
         
-        # Delete all todos
-        self.db.delete_todo(id1)
-        self.db.delete_todo(id2)
+        # Delete all categories
+        self.db.delete_category(cat1_id)
+        self.db.delete_category(cat2_id)
         
-        # Create new todos - IDs should continue from 3
-        id3 = self.db.create_todo("Todo 3")
-        id4 = self.db.create_todo("Todo 4")
+        # Create new categories - IDs should continue from 3
+        cat3_id = self.db.create_category("Category 3", "Description 3")
+        cat4_id = self.db.create_category("Category 4", "Description 4")
         
-        assert id3 == 3
-        assert id4 == 4
+        assert cat3_id == 3
+        assert cat4_id == 4
         
-        todos = self.db.get_all_todos()
-        assert len(todos) == 2
-        assert todos[0].id == 3
-        assert todos[1].id == 4
+        categories = self.db.get_all_categories()
+        assert len(categories) == 2
+        assert categories[0].id == 3
+        assert categories[1].id == 4
     
     def test_concurrent_operations(self):
         """Test thread safety with concurrent operations"""
         import threading
-        import time
         
         results = []
         
-        def create_todos():
+        def create_categories():
             for i in range(10):
-                todo_id = self.db.create_todo(f"Concurrent {i}")
-                results.append(todo_id)
+                category_id = self.db.create_category(f"Concurrent {i}", f"Description {i}")
+                results.append(category_id)
         
         # Create multiple threads
-        threads = [threading.Thread(target=create_todos) for _ in range(3)]
+        threads = [threading.Thread(target=create_categories) for _ in range(3)]
         
         # Start all threads
         for t in threads:
@@ -167,7 +322,7 @@ class TestInMemoryDatabase:
         for t in threads:
             t.join()
         
-        # Check that we have 30 todos with unique IDs
-        todos = self.db.get_all_todos()
-        assert len(todos) == 30
+        # Check that we have 30 categories with unique IDs
+        categories = self.db.get_all_categories()
+        assert len(categories) == 30
         assert len(set(results)) == 30  # All IDs should be unique
